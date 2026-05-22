@@ -1,5 +1,5 @@
 import { motion } from "framer-motion"
-import { Eye, EyeOff, Globe2, Windows } from "lucide-react"
+import { Eye, EyeOff, Globe2, Monitor } from "lucide-react"
 import { Link, useNavigate } from "react-router-dom"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -12,8 +12,17 @@ import { useAuth } from "@/context/AuthContext"
 
 const socialProviders = [
   { label: "Continue with Google", icon: Globe2 },
-  { label: "Continue with Microsoft", icon: Windows },
+  { label: "Continue with Microsoft", icon: Monitor },
 ]
+
+const roleOptions = [
+  { role: "student", label: "Student", accent: "from-cyan-400 to-blue-500" },
+  { role: "staff", label: "Staff", accent: "from-emerald-400 to-teal-500" },
+  { role: "librarian", label: "Librarian", accent: "from-violet-400 to-fuchsia-500" },
+  { role: "technician", label: "Technician", accent: "from-lime-400 to-emerald-500" },
+] as const
+
+type LoginRole = (typeof roleOptions)[number]["role"]
 
 export default function LoginPage() {
   const auth = useAuth()
@@ -23,6 +32,7 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(true)
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [selectedRole, setSelectedRole] = useState<LoginRole>("student")
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -30,6 +40,9 @@ export default function LoginPage() {
 
     try {
       const user = await auth.login({ email, password, remember })
+      if (selectedRole !== user.role) {
+        toast.warning(`This account is registered as ${user.role}. Redirecting to the correct dashboard.`)
+      }
       navigate(auth.getDashboardRoute(user.role), { replace: true })
     } catch (error) {
       setLoading(false)
@@ -106,6 +119,26 @@ export default function LoginPage() {
               <p className="max-w-xl text-sm leading-6 text-slate-300">
                 Access your student, staff, librarian, or technician workspace with AI-driven security and role-based routing.
               </p>
+            </div>
+
+            <div className="mb-6 rounded-3xl border border-slate-700/70 bg-slate-950/70 p-4">
+              <p className="mb-3 text-sm uppercase tracking-[0.28em] text-slate-400">Select login role</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {roleOptions.map((role) => (
+                  <button
+                    key={role.role}
+                    type="button"
+                    onClick={() => setSelectedRole(role.role)}
+                    className={`rounded-2xl border px-3 py-3 text-sm font-medium transition ${
+                      selectedRole === role.role
+                        ? "border-cyan-300 bg-cyan-500/15 text-white"
+                        : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500"
+                    }`}
+                  >
+                    {role.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <form className="space-y-6" onSubmit={handleSubmit}>

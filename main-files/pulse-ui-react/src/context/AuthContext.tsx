@@ -167,7 +167,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     writeUserStore([...users, newUser])
     toast.success("Registration successful. Please login to continue.")
-    navigate("/auth/basic/login", { replace: true })
   }
 
   const value = useMemo(

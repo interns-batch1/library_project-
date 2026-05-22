@@ -57,7 +57,10 @@ export function GlobalSearch() {
                   setOpen(false)
                 }}
               >
-                {item.icon ? <item.icon className="mr-2 size-4" /> : <Sparkles className="mr-2 size-4" />}
+                {(() => {
+                  const Icon = item.icon ?? Sparkles
+                  return <Icon className="mr-2 size-4" />
+                })()}
                 {item.title}
               </CommandItem>
             ))}
@@ -74,7 +77,10 @@ export function GlobalSearch() {
                   setOpen(false)
                 }}
               >
-                {role.menus[0]?.icon ? <role.menus[0].icon className="mr-2 size-4" /> : <Sparkles className="mr-2 size-4" />}
+                {(() => {
+                  const Icon = role.menus[0]?.icon ?? Sparkles
+                  return <Icon className="mr-2 size-4" />
+                })()}
                 {role.title}
               </CommandItem>
             ))}
