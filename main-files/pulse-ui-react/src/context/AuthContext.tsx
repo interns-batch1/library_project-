@@ -85,7 +85,7 @@ function writeUserStore(users: AuthUser[]) {
 function getDashboardRoute(role: AuthRole) {
   switch (role) {
     case "student":
-      return "/dashboard/student"
+      return "http://localhost:5173/pulse-ui/landing-page/student-dashboard/"
     case "staff":
       return "/dashboard/staff"
     case "librarian":

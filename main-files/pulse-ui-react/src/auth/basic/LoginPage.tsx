@@ -43,7 +43,12 @@ export default function LoginPage() {
       if (selectedRole !== user.role) {
         toast.warning(`This account is registered as ${user.role}. Redirecting to the correct dashboard.`)
       }
-      navigate(auth.getDashboardRoute(user.role), { replace: true })
+      const destination = auth.getDashboardRoute(user.role)
+      if (destination.startsWith("http://") || destination.startsWith("https://")) {
+        window.location.href = destination
+        return
+      }
+      navigate(destination, { replace: true })
     } catch (error) {
       setLoading(false)
       toast.error(error instanceof Error ? error.message : "Login failed. Please try again.")
