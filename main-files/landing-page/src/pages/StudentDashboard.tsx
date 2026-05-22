@@ -269,13 +269,13 @@ export default function StudentDashboard() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
-                    onClick={() => setActiveTab("catalog")}
+                    onClick={() => setActiveTab("books")}
                     className="rounded-xl bg-neon-gradient px-4 py-2 text-xs font-semibold text-neon-foreground transition hover:shadow-glow"
                   >
                     Search
                   </button>
                   <button
-                    onClick={() => setActiveTab("catalog")}
+                    onClick={() => setActiveTab("books")}
                     className="rounded-xl bg-neon-gradient px-4 py-2 text-xs font-semibold text-neon-foreground transition hover:shadow-glow"
                   >
                     Open AI Workspace

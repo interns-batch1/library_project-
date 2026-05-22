@@ -4,18 +4,24 @@ import {
   Bell,
   BookMarked,
   BookOpen,
+  Check,
   CheckCircle2,
   Clock,
   Database,
   FileText,
   LayoutGrid,
   List,
+  Mail,
   Plus,
   Repeat,
   Search,
+  Shield,
   Sparkles,
   Trash2,
+  User,
   Users,
+  ShoppingCart,
+  ClipboardList,
 } from "lucide-react"
 import { AnimatePresence, motion } from "framer-motion"
 
@@ -58,15 +64,54 @@ type FineItem = {
   status: "Unpaid" | "Paid"
 }
 
+type OrderedBook = {
+  id: number
+  title: string
+  author: string
+  quantity: number
+  status: "Pending" | "Shipped" | "Processing"
+  expectedDate: string
+}
+
+type LibrarianTask = {
+  id: number
+  task: string
+  priority: "High" | "Medium" | "Low"
+  completed: boolean
+}
+
 export default function LibrarianDashboard() {
-  const [activeTab, setActiveTab] = useState<"circulation" | "inventory" | "fines" | "analytics">("circulation")
+  const [activeTab, setActiveTab] = useState<string>("overview")
   const [viewMode, setViewMode] = useState<"table" | "grid">("grid")
+  
+  // --- LIBRARIAN PROFILE STATE ---
+  const [profileName, setProfileName] = useState("Elena Vance")
+  const [profileId, setProfileId] = useState("LIB-ADMIN-01")
+  const [profileDept, setProfileDept] = useState("Central Library Administration")
+  const [profileEmail, setProfileEmail] = useState("e.vance@university.edu")
+  const [profilePwd, setProfilePwd] = useState("********")
+  const [saveSuccess, setSaveSuccess] = useState(false)
+
+  // --- BOOKS DATA ---
   const [books, setBooks] = useState<BookItem[]>([
     { isbn: "978-0134685991", title: "Effective Java", author: "Joshua Bloch", category: "Computer Science", quantity: 5, location: "Aisle A, Shelf 3", cover: "from-amber-600 to-yellow-600" },
     { isbn: "978-0132350884", title: "Clean Code", author: "Robert C. Martin", category: "Software Engineering", quantity: 3, location: "Aisle B, Shelf 2", cover: "from-blue-600 to-indigo-600" },
     { isbn: "978-0262033848", title: "Introduction to Algorithms", author: "Thomas H. Cormen", category: "Mathematics", quantity: 2, location: "Aisle A, Shelf 5", cover: "from-emerald-600 to-teal-600" },
     { isbn: "978-0596520687", title: "Designing Data-Intensive Applications", author: "Martin Kleppmann", category: "Systems Engineering", quantity: 4, location: "Aisle C, Shelf 1", cover: "from-rose-600 to-pink-600" },
   ])
+
+  const [orderedBooks, setOrderedBooks] = useState<OrderedBook[]>([
+    { id: 1, title: "Generative AI in Practice", author: "Bernard Marr", quantity: 10, status: "Shipped", expectedDate: "2026-05-25" },
+    { id: 2, title: "Modern Software Engineering", author: "David Farley", quantity: 5, status: "Processing", expectedDate: "2026-06-02" },
+  ])
+
+  const [tasks, setTasks] = useState<LibrarianTask[]>([
+    { id: 1, task: "Audit Aisle A for mis-shelved AI textbooks", priority: "High", completed: false },
+    { id: 2, task: "Process inter-library loan for Faculty request #902", priority: "Medium", completed: true },
+    { id: 3, task: "Approve new procurement list for Summer semester", priority: "High", completed: false },
+    { id: 4, task: "Update digital metadata for new arXiv arrivals", priority: "Low", completed: false },
+  ])
+
   const [newTitle, setNewTitle] = useState("")
   const [newAuthor, setNewAuthor] = useState("")
   const [newIsbn, setNewIsbn] = useState("")
@@ -93,12 +138,7 @@ export default function LibrarianDashboard() {
     { id: 2, user: "STU-2027-089 (Ethel Miller)", title: "The Pragmatic Programmer", daysOverdue: 3, fineAmount: 6.0, status: "Unpaid" },
   ])
 
-  const [journals] = useState([
-    { id: 1, title: "IEEE Transactions on Pattern Analysis", dbName: "IEEE Xplore", status: "Subscribed" },
-    { id: 2, title: "ACM Computing Surveys", dbName: "ACM Digital Library", status: "Subscribed" },
-    { id: 3, title: "Nature Quantum Engineering", dbName: "Nature Research", status: "Reviewing Extension" },
-  ])
-
+  // --- HANDLERS ---
   const handleAddBook = (e: React.FormEvent) => {
     e.preventDefault()
     if (!newTitle.trim() || !newAuthor.trim() || !newIsbn.trim()) {
@@ -113,7 +153,7 @@ export default function LibrarianDashboard() {
       category: newCategory,
       quantity: newQuantity,
       location: newLocation,
-      cover: "from-blue-600 to-indigo-600", // Default cover color
+      cover: "from-blue-600 to-indigo-600",
     }
     setBooks([book, ...books])
     setNewTitle("")
@@ -169,41 +209,14 @@ export default function LibrarianDashboard() {
     alert("Return processed successfully!")
   }
 
-  const handleApproveReservation = (id: number) => {
-    const res = reservations.find((r) => r.id === id)
-    if (res) {
-      const newLog: CirculationLog = {
-        id: Date.now(),
-        type: "Issue",
-        title: res.title,
-        user: res.user,
-        time: "Just now",
-        status: "Active",
-      }
-      setCirculationLogs([newLog, ...circulationLogs])
-      setReservations(reservations.filter((r) => r.id !== id))
-      alert(`Approved and issued "${res.title}" to ${res.user}!`)
-    }
+  const handleToggleTask = (id: number) => {
+    setTasks(tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t))
   }
 
-  const handleDeclineReservation = (id: number) => {
-    setReservations(reservations.filter((r) => r.id !== id))
-    alert("Reservation declined.")
-  }
-
-  const handleCollectFine = (id: number) => {
-    setFines(
-      fines.map((f) => {
-        if (f.id === id) return { ...f, status: "Paid", fineAmount: 0 }
-        return f
-      })
-    )
-    alert("Fine payment collected successfully.")
-  }
-
-  const handleWaiveFine = (id: number) => {
-    setFines(fines.filter((f) => f.id !== id))
-    alert("Fine waived successfully.")
+  const handleProfileSave = (e: React.FormEvent) => {
+    e.preventDefault()
+    setSaveSuccess(true)
+    setTimeout(() => setSaveSuccess(false), 3000)
   }
 
   const filteredBooks = books.filter(
@@ -213,46 +226,74 @@ export default function LibrarianDashboard() {
       b.isbn.includes(searchQuery)
   )
 
+  const totalBooksCount = books.reduce((acc, curr) => acc + curr.quantity, 0)
+  const booksGoingOut = circulationLogs.filter(log => log.type === "Issue" && log.status === "Active").length
+  const booksOrderedCount = orderedBooks.reduce((acc, curr) => acc + curr.quantity, 0)
+
+  let headerInfo = {
+    title: "Librarian Desk",
+    subtitle: "Smart operations & inventory control.",
+    accent: "Operations control"
+  }
+
+  if (activeTab === "catalog") {
+    headerInfo = {
+      title: "Books & Inventory Management",
+      subtitle: "Full audit of physical stock, active loans, and new acquisitions.",
+      accent: "Inventory Core"
+    }
+  } else if (activeTab === "readers") {
+    headerInfo = {
+      title: "Reader Management",
+      subtitle: "Manage student and faculty accounts, fines, and desk activity.",
+      accent: "User Administration"
+    }
+  } else if (activeTab === "analytics") {
+    headerInfo = {
+      title: "Library Operations Analytics",
+      subtitle: "Data-driven insights into checkout trends and system uptime.",
+      accent: "Impact Analysis"
+    }
+  } else if (activeTab === "settings") {
+    headerInfo = {
+      title: "Administrator Settings",
+      subtitle: "Manage your librarian profile and institutional preferences.",
+      accent: "System Security"
+    }
+  }
+
   return (
-    <DashboardShell title="Librarian Desk" role="Librarian" accent="Smart operations & inventory control">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Loans processed today" value="1,248" delta="+2.5% vs yesterday" icon={Repeat} />
-        <StatCard label="Overdue books" value={fines.filter((f) => f.status === "Unpaid").length.toString()} delta="Requiring reminder alerts" icon={Clock} />
-        <StatCard label="Pending reservations" value={reservations.length.toString()} delta="Awaiting desk approval" icon={BookMarked} />
-        <StatCard label="Total catalog books" value={books.reduce((acc, curr) => acc + curr.quantity, 0).toString()} delta="Items indexed" icon={BookOpen} />
-      </div>
-
-      <div className="mt-6 flex gap-2 border-b border-white/5 text-sm">
-        {[
-          { id: "circulation", label: "Circulation Desk", icon: Repeat },
-          { id: "inventory", label: "Inventory Management", icon: Database },
-          { id: "fines", label: "Fines & Overdues", icon: Clock },
-          { id: "analytics", label: "Monitoring & Analytics", icon: BarChart3 },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as typeof activeTab)}
-            className={`flex items-center gap-2 border-b-2 px-4 py-3 font-medium transition ${activeTab === tab.id ? "border-neon text-neon" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+    <DashboardShell 
+      title={headerInfo.title}
+      subtitle={headerInfo.subtitle}
+      role="Librarian" 
+      accent={headerInfo.accent}
+      activeTab={activeTab}
+      onTabChange={(tab) => setActiveTab(tab)}
+    >
+      <AnimatePresence mode="wait">
+        
+        {/* VIEW 1: OVERVIEW */}
+        {activeTab === "overview" && (
+          <motion.div 
+            key="overview"
+            initial={{ opacity: 0, y: 5 }} 
+            animate={{ opacity: 1, y: 0 }} 
+            exit={{ opacity: 0, y: -5 }}
+            className="space-y-6"
           >
-            <tab.icon className="h-4 w-4" /> {tab.label}
-          </button>
-        ))}
-      </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard label="Loans processed today" value="1,248" delta="+2.5% vs yesterday" icon={Repeat} />
+              <StatCard label="Overdue books" value={fines.filter((f) => f.status === "Unpaid").length.toString()} delta="Requiring reminder alerts" icon={Clock} />
+              <StatCard label="Pending reservations" value={reservations.length.toString()} delta="Awaiting desk approval" icon={BookMarked} />
+              <StatCard label="Total catalog items" value={totalBooksCount.toString()} delta="Items indexed" icon={BookOpen} />
+            </div>
 
-      <div className="mt-6">
-        <AnimatePresence mode="wait">
-          {activeTab === "circulation" && (
-            <motion.div
-              key="circulation"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              className="grid gap-6 lg:grid-cols-3"
-            >
+            <div className="grid gap-6 lg:grid-cols-3">
               <div className="space-y-6 lg:col-span-2">
                 <div className="rounded-2xl glass p-5 shadow-sm">
                   <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
-                    <Repeat className="h-4 w-4 text-neon" /> Book Issue / Return Panel
+                    <Repeat className="h-4 w-4 text-neon" /> Desk Operations: Issue / Return
                   </h2>
                   <p className="mt-0.5 text-xs text-muted-foreground">Quickly issue inventory stock to active student or faculty accounts</p>
 
@@ -264,22 +305,22 @@ export default function LibrarianDashboard() {
                         value={issueIsbn}
                         onChange={(e) => setIssueIsbn(e.target.value)}
                         placeholder="e.g. 978-0132350884 or Clean Code"
-                        className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2.5 text-sm text-foreground outline-none focus:border-neon/30"
+                        className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2.5 text-sm text-foreground outline-none focus:border-neon/30 transition"
                       />
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-muted-foreground">Borrower ID (Student or Staff)</label>
+                      <label className="mb-1.5 block text-xs font-semibold text-muted-foreground">Borrower ID</label>
                       <input
                         type="text"
                         value={issueUserId}
                         onChange={(e) => setIssueUserId(e.target.value)}
-                        placeholder="e.g. STU-2027-001 or FAC-9082"
-                        className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2.5 text-sm text-foreground outline-none focus:border-neon/30"
+                        placeholder="e.g. STU-2027-001"
+                        className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2.5 text-sm text-foreground outline-none focus:border-neon/30 transition"
                       />
                     </div>
-                    <div className="flex justify-end gap-2 sm:col-span-2">
+                    <div className="flex justify-end sm:col-span-2">
                       <button type="submit" className="rounded-xl bg-neon-gradient px-4 py-2 text-xs font-semibold text-neon-foreground transition hover:shadow-glow">
-                        Issue Book
+                        Issue Asset
                       </button>
                     </div>
                   </form>
@@ -287,12 +328,10 @@ export default function LibrarianDashboard() {
 
                 <div className="rounded-2xl glass p-5 shadow-sm">
                   <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
-                    <BookOpen className="h-4 w-4 text-neon" /> Real-Time Circulation Log
+                    <BookOpen className="h-4 w-4 text-neon" /> Recent Circulation Stream
                   </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Monitor instant checkouts, check-ins, and return pipelines</p>
-
                   <div className="mt-4 space-y-2">
-                    {circulationLogs.map((log) => (
+                    {circulationLogs.slice(0, 5).map((log) => (
                       <div key={log.id} className="flex items-center justify-between rounded-xl border border-white/5 bg-white/5 p-3.5 transition hover:bg-white/10">
                         <div>
                           <div className="flex items-center gap-2">
@@ -301,366 +340,11 @@ export default function LibrarianDashboard() {
                             </span>
                             <span className="text-sm font-semibold text-foreground">{log.title}</span>
                           </div>
-                          <div className="mt-1 text-xs text-muted-foreground">Borrower: {log.user} · {log.time}</div>
+                          <div className="mt-1 text-xs text-muted-foreground">{log.user} · {log.time}</div>
                         </div>
-                        <div>
-                          {log.type === "Issue" && log.status === "Active" ? (
-                            <button
-                              onClick={() => handleReturnBook(log.id)}
-                              className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-black"
-                            >
-                              Check-In / Return
-                            </button>
-                          ) : (
-                            <span className="flex items-center gap-1 text-xs font-medium text-emerald-400">
-                              <CheckCircle2 className="h-3 w-3" /> Returned
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="h-fit rounded-2xl glass p-5 shadow-sm">
-                <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
-                  <BookMarked className="h-4 w-4 text-neon" /> Reservation Management
-                </h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">Approve requests for queued or reserved assets</p>
-
-                <div className="mt-4 space-y-3">
-                  {reservations.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-muted-foreground">No pending reservations.</div>
-                  ) : (
-                    reservations.map((res) => (
-                      <div key={res.id} className="space-y-3 rounded-xl border border-white/5 bg-white/5 p-3">
-                        <div>
-                          <div className="text-sm font-semibold text-foreground">{res.title}</div>
-                          <div className="mt-0.5 text-[11px] text-muted-foreground">{res.user}</div>
-                          <div className="mt-1 text-[10px] text-muted-foreground">Requested: {res.date} (Queue Rank: {res.queue})</div>
-                        </div>
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleApproveReservation(res.id)}
-                            className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-neon-gradient py-1.5 text-xs font-bold text-neon-foreground transition hover:shadow-glow"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Approve
-                          </button>
-                          <button
-                            onClick={() => handleDeclineReservation(res.id)}
-                            className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-muted-foreground transition hover:bg-white/10"
-                          >
-                            Decline
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {activeTab === "inventory" && (
-            <motion.div
-              key="inventory"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              className="grid gap-6 lg:grid-cols-3"
-            >
-              <div className="space-y-6 lg:col-span-2">
-                <div className="rounded-2xl glass p-5 shadow-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
-                        <Database className="h-4 w-4 text-neon" /> Catalog & Subscriptions
-                      </h2>
-                      <p className="mt-0.5 text-xs text-muted-foreground">Filter, search, edit, and audit standard library records</p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-4">
-                      <div className="flex items-center gap-1 rounded-xl bg-white/5 p-1 border border-white/5">
-                        <button 
-                          onClick={() => setViewMode("grid")}
-                          className={`p-2 rounded-lg transition ${viewMode === "grid" ? "bg-neon-gradient text-neon-foreground shadow-glow" : "text-muted-foreground hover:text-foreground"}`}
-                        >
-                          <LayoutGrid className="h-4 w-4" />
-                        </button>
-                        <button 
-                          onClick={() => setViewMode("table")}
-                          className={`p-2 rounded-lg transition ${viewMode === "table" ? "bg-neon-gradient text-neon-foreground shadow-glow" : "text-muted-foreground hover:text-foreground"}`}
-                        >
-                          <List className="h-4 w-4" />
-                        </button>
-                      </div>
-                      <div className="flex max-w-xs flex-1 items-center gap-2 rounded-xl border border-white/5 bg-white/5 px-3 py-2">
-                        <Search className="h-3.5 w-3.5 text-muted-foreground" />
-                        <input
-                          type="text"
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Search ISBN, Title, Category..."
-                          className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground/60"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {viewMode === "table" ? (
-                    <div className="mt-4 overflow-x-auto">
-                      <table className="w-full border-collapse text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-white/10 font-semibold text-muted-foreground">
-                            <th className="py-2.5">ISBN</th>
-                            <th className="py-2.5">Title</th>
-                            <th className="py-2.5">Category</th>
-                            <th className="py-2.5">Quantity</th>
-                            <th className="py-2.5">Location</th>
-                            <th className="py-2.5 text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/5">
-                          {filteredBooks.map((b) => (
-                            <tr key={b.isbn} className="transition hover:bg-white/5">
-                              <td className="py-3 font-mono text-muted-foreground">{b.isbn}</td>
-                              <td className="py-3 font-medium">
-                                <div className="text-foreground">{b.title}</div>
-                                <div className="text-[10px] text-muted-foreground">by {b.author}</div>
-                              </td>
-                              <td className="py-3 text-muted-foreground">{b.category}</td>
-                              <td className="py-3 font-semibold text-foreground">{b.quantity}</td>
-                              <td className="py-3 text-muted-foreground">{b.location}</td>
-                              <td className="py-3 text-right">
-                                <button
-                                  onClick={() => handleDeleteBook(b.isbn)}
-                                  className="rounded-lg p-1.5 text-rose-400 transition hover:bg-rose-500/10 hover:text-rose-300"
-                                  title="Remove book"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="mt-6 grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                      {filteredBooks.map((b) => (
-                        <BookCard
-                          key={b.isbn}
-                          title={b.title}
-                          author={b.author}
-                          isbn={b.isbn}
-                          category={b.category}
-                          coverColor={b.cover}
-                          onBorrow={() => alert(`Issuing ${b.title}`)}
-                          onDetails={() => alert(`Details for ${b.title}: ${b.location}`)}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="rounded-2xl glass p-5 shadow-sm">
-                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
-                    <FileText className="h-4 w-4 text-neon" /> Subscribed Academic Journals
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Manage institutional research journal feeds and subscription lists</p>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                    {journals.map((j) => (
-                      <div key={j.id} className="flex flex-col justify-between rounded-xl border border-white/5 bg-white/5 p-3">
-                        <div>
-                          <div className="text-xs font-semibold leading-normal text-foreground">{j.title}</div>
-                          <div className="mt-1 text-[10px] text-muted-foreground">Provider: {j.dbName}</div>
-                        </div>
-                        <div className="mt-3 flex items-center justify-between">
-                          <span className={`rounded px-1.5 py-0.5 text-[9px] font-semibold ${j.status === "Subscribed" ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"}`}>
-                            {j.status}
-                          </span>
-                          <button onClick={() => alert(`Reviewing subscriptions for ${j.title}`)} className="text-[10px] text-neon hover:underline">
-                            Modify
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="h-fit rounded-2xl glass p-5 shadow-sm">
-                <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
-                  <Plus className="h-4 w-4 text-neon" /> Add New Book Record
-                </h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">Index new title to physical aisles and digital metadata catalog</p>
-
-                <form onSubmit={handleAddBook} className="mt-4 space-y-3 text-xs">
-                  <div>
-                    <label className="mb-1 block font-semibold text-muted-foreground">Book Title</label>
-                    <input type="text" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="e.g. Effective Java" className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2 text-foreground outline-none focus:border-neon/30" />
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-muted-foreground">Author Name</label>
-                    <input type="text" value={newAuthor} onChange={(e) => setNewAuthor(e.target.value)} placeholder="e.g. Joshua Bloch" className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2 text-foreground outline-none focus:border-neon/30" />
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-muted-foreground">ISBN Barcode</label>
-                    <input type="text" value={newIsbn} onChange={(e) => setNewIsbn(e.target.value)} placeholder="e.g. 978-0134685991" className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2 font-mono text-foreground outline-none focus:border-neon/30" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="mb-1 block font-semibold text-muted-foreground">Quantity</label>
-                      <input type="number" min="1" value={newQuantity} onChange={(e) => setNewQuantity(parseInt(e.target.value))} className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2 text-foreground outline-none focus:border-neon/30" />
-                    </div>
-                    <div>
-                      <label className="mb-1 block font-semibold text-muted-foreground">Category</label>
-                      <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2 text-foreground outline-none focus:border-neon/30">
-                        <option>Computer Science</option>
-                        <option>Software Engineering</option>
-                        <option>Mathematics</option>
-                        <option>Systems Engineering</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-muted-foreground">Shelf Location</label>
-                    <input type="text" value={newLocation} onChange={(e) => setNewLocation(e.target.value)} placeholder="e.g. Aisle A, Shelf 3" className="w-full rounded-xl border border-white/5 bg-white/5 px-3 py-2 text-foreground outline-none focus:border-neon/30" />
-                  </div>
-
-                  <button type="submit" className="mt-2 w-full rounded-xl bg-neon-gradient py-2 font-bold text-neon-foreground transition hover:shadow-glow">
-                    Add Book
-                  </button>
-
-                  <div className="mt-4 border-t border-white/5 pt-3">
-                    <button
-                      type="button"
-                      onClick={() => alert("Mock bulk upload from CSV/Excel processed! 42 new books queued.")}
-                      className="w-full rounded-xl border border-white/10 bg-white/5 py-2 text-center font-semibold text-foreground transition hover:bg-white/10"
-                    >
-                      Bulk Import (.CSV)
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </motion.div>
-          )}
-
-          {activeTab === "fines" && (
-            <motion.div
-              key="fines"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              className="space-y-6"
-            >
-              <div className="rounded-2xl glass p-5 shadow-sm">
-                <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
-                  <Clock className="h-4 w-4 text-neon" /> Overdue Fine Registry
-                </h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">Collect, track, or waive fines for delayed student returns</p>
-
-                <div className="mt-4 space-y-3">
-                  {fines.length === 0 ? (
-                    <div className="py-8 text-center text-xs font-medium text-muted-foreground">All accounts are clear! No outstanding fines.</div>
-                  ) : (
-                    fines.map((fine) => (
-                      <div key={fine.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/5 bg-white/5 p-4">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold text-foreground">{fine.user}</span>
-                            <span className={`rounded px-2 py-0.5 text-[10px] font-bold ${fine.status === "Paid" ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"}`}>
-                              {fine.status}
-                            </span>
-                          </div>
-                          <div className="mt-1 text-xs text-muted-foreground">Book: <span className="text-foreground">{fine.title}</span></div>
-                          <div className="mt-0.5 text-[10px] text-muted-foreground">Overdue Limit: {fine.daysOverdue} days overdue</div>
-                        </div>
-
-                        <div className="flex items-center gap-4">
-                          <div className="text-right">
-                            <div className="text-xs text-muted-foreground">Fine balance</div>
-                            <div className="text-lg font-bold text-neon">${fine.fineAmount.toFixed(2)}</div>
-                          </div>
-                          {fine.status === "Unpaid" ? (
-                            <div className="flex gap-2">
-                              <button onClick={() => handleCollectFine(fine.id)} className="rounded-lg bg-neon-gradient px-3 py-1.5 text-xs font-bold text-neon-foreground transition hover:shadow-glow">
-                                Collect Fine
-                              </button>
-                              <button onClick={() => handleWaiveFine(fine.id)} className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-muted-foreground transition hover:border-rose-500/50 hover:text-rose-400">
-                                Waive Fine
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="flex items-center gap-1 text-xs font-semibold text-emerald-400">
-                              <CheckCircle2 className="h-4 w-4" /> Cleared
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {activeTab === "analytics" && (
-            <motion.div
-              key="analytics"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              className="grid gap-6 lg:grid-cols-3"
-            >
-              <div className="space-y-6 lg:col-span-2">
-                <div className="rounded-2xl glass p-5 shadow-sm">
-                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
-                    <BarChart3 className="h-4 w-4 text-neon" /> Book Checkout Turnover Index
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Real-time hourly inventory and active loans flow metric</p>
-
-                  <div className="mt-6 flex h-44 items-end justify-between gap-2 border-b border-l border-white/10 pb-2 pl-2">
-                    {[
-                      { label: "Mon", val: "h-24", amount: 480 },
-                      { label: "Tue", val: "h-28", amount: 560 },
-                      { label: "Wed", val: "h-36", amount: 720 },
-                      { label: "Thu", val: "h-32", amount: 640 },
-                      { label: "Fri", val: "h-40", amount: 800 },
-                      { label: "Sat", val: "h-14", amount: 280 },
-                      { label: "Sun", val: "h-10", amount: 200 },
-                    ].map((bar, i) => (
-                      <div key={i} className="group relative flex flex-1 flex-col items-center">
-                        <div className="pointer-events-none absolute bottom-full z-10 mb-1 rounded border border-white/10 bg-black/95 px-1.5 py-0.5 font-mono text-[9px] text-neon opacity-0 transition group-hover:opacity-100">
-                          {bar.amount} checkouts
-                        </div>
-                        <div className={`w-full rounded-t-lg bg-neon-gradient opacity-80 transition group-hover:opacity-100 ${bar.val}`} />
-                        <span className="mt-2 text-[10px] text-muted-foreground">{bar.label}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl glass p-5 shadow-sm">
-                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
-                    <Users className="h-4 w-4 text-neon" /> Smart Desk Activity Monitoring
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Live check-in audit of students and faculty accessing catalog services</p>
-
-                  <div className="mt-4 space-y-2 text-xs">
-                    {[
-                      { user: "Student (Alex Carter)", action: "Searched catalog keyword: 'Machine Learning'", time: "2 mins ago" },
-                      { user: "Student (Sarah Jenkins)", action: "Reserved: 'Probabilistic ML' via mobile portal", time: "11 mins ago" },
-                      { user: "Faculty (Professor John Doe)", action: "Logged in via institutional gateway ID", time: "24 mins ago" },
-                      { user: "Student (Jack Vance)", action: "Checked in 'Effective Java' at desk terminal A", time: "1 hour ago" },
-                    ].map((act, i) => (
-                      <div key={i} className="flex items-center justify-between rounded-lg border border-white/5 bg-white/5 p-3">
-                        <div>
-                          <span className="font-semibold text-foreground">{act.user}</span>
-                          <span className="ml-1 text-muted-foreground">{act.action}</span>
-                        </div>
-                        <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{act.time}</span>
+                        {log.type === "Issue" && log.status === "Active" && (
+                          <button onClick={() => handleReturnBook(log.id)} className="text-[11px] text-neon hover:underline">Check-In</button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -668,49 +352,390 @@ export default function LibrarianDashboard() {
               </div>
 
               <div className="space-y-6">
-                <div className="h-fit rounded-2xl glass p-5 shadow-sm">
+                <div className="rounded-2xl glass p-5 shadow-sm h-fit">
                   <h2 className="flex items-center gap-2 font-display text-base font-semibold text-foreground">
-                    <Bell className="h-4 w-4 text-neon" /> Broadcast Circulars
+                    <Bell className="h-4 w-4 text-neon" /> Operational Alerts
                   </h2>
-                  <p className="mt-0.5 text-xs font-medium text-muted-foreground">Broadcast smart alerts to reader catalog dashboards</p>
-
                   <div className="mt-4 space-y-3">
-                    <button
-                      onClick={() => alert("Alert Broadcasted: 'Library closed on Friday for inventory auditing'")}
-                      className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-left text-xs transition hover:border-neon/30 hover:bg-white/10"
-                    >
-                      <div className="font-semibold text-foreground">Holiday Schedule</div>
-                      <div className="mt-0.5 text-[10px] text-muted-foreground">Notify readers about closed schedules.</div>
-                    </button>
-                    <button
-                      onClick={() => alert("Alert Broadcasted: 'Return overdue books before the semester ends'")}
-                      className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-left text-xs transition hover:border-neon/30 hover:bg-white/10"
-                    >
-                      <div className="font-semibold text-foreground">Semester Reminders</div>
-                      <div className="mt-0.5 text-[10px] text-muted-foreground">Send a quick fine amnesty reminder.</div>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="h-fit rounded-2xl border border-neon/10 glass p-5 shadow-sm">
-                  <h2 className="flex items-center gap-2 font-display text-base font-semibold text-foreground">
-                    <Sparkles className="h-4 w-4 animate-pulse text-neon" /> Lumi AI Operations Insights
-                  </h2>
-
-                  <div className="mt-4 space-y-3 text-xs leading-relaxed text-muted-foreground">
-                    <div className="rounded-lg border border-neon/10 bg-neon/5 p-3 text-foreground">
-                      <span className="font-semibold text-neon">Top Trend:</span> AI books have a <span className="font-bold">92% circulation turnover</span> rate this month. Consider expanding physical copies for Aisle C.
+                    <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs">
+                      <div className="font-semibold text-amber-200">Inventory Audit Required</div>
+                      <p className="mt-1 text-amber-300/80">Aisle B-4 has mismatched RFID counts. Schedule manual check.</p>
                     </div>
-                    <div className="rounded-lg bg-white/5 p-3 text-foreground">
-                      <span className="font-semibold text-amber-400">Peak hour:</span> Wednesday from <span className="font-bold">2 PM to 5 PM</span> accounts for 42% of physical checkouts. Aisle A staffing recommended.
+                    <div className="rounded-xl border border-neon/20 bg-neon/5 p-3 text-xs">
+                      <div className="font-semibold text-neon">New Procurement Arrived</div>
+                      <p className="mt-1 text-muted-foreground">10 copies of "Generative AI in Practice" are waiting in the Loading Bay.</p>
                     </div>
                   </div>
                 </div>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* VIEW 2: BOOKS TAB (Requested: Metrics & Librarian Tasks) */}
+        {activeTab === "catalog" && (
+          <motion.div 
+            key="catalog"
+            initial={{ opacity: 0, y: 5 }} 
+            animate={{ opacity: 1, y: 0 }} 
+            exit={{ opacity: 0, y: -5 }}
+            className="space-y-6"
+          >
+            {/* Books Dashboard Metrics */}
+            <div className="grid gap-4 sm:grid-cols-3">
+              <StatCard label="Total Books in Library" value={totalBooksCount.toString()} delta="Current physical stock" icon={Database} />
+              <StatCard label="Books Currently Out" value={booksGoingOut.toString()} delta="Active circulations" icon={Repeat} />
+              <StatCard label="Books Ordered" value={booksOrderedCount.toString()} delta="Pending acquisitions" icon={ShoppingCart} />
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-[1fr_350px]">
+              <div className="space-y-6">
+                {/* Inventory Management Table/Grid */}
+                <div className="rounded-2xl glass p-5 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
+                        <BookOpen className="h-4 w-4 text-neon" /> Books Inventory Control
+                      </h2>
+                      <p className="mt-0.5 text-xs text-muted-foreground">Manage physical copies, shelf locations, and metadata cataloging.</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                       <div className="flex items-center gap-1 rounded-xl bg-white/5 p-1 border border-white/5">
+                        <button onClick={() => setViewMode("grid")} className={`p-2 rounded-lg ${viewMode === "grid" ? "bg-neon-gradient text-neon-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                          <LayoutGrid className="h-4 w-4" />
+                        </button>
+                        <button onClick={() => setViewMode("table")} className={`p-2 rounded-lg ${viewMode === "table" ? "bg-neon-gradient text-neon-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                          <List className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2 rounded-xl border border-white/5 bg-white/5 px-3 py-2 text-xs">
+                        <Search className="h-3.5 w-3.5 text-muted-foreground" />
+                        <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search ISBN, Title..." className="bg-transparent outline-none" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-6">
+                    {viewMode === "table" ? (
+                      <div className="overflow-x-auto">
+                        <table className="w-full border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-white/10 font-semibold text-muted-foreground">
+                              <th className="py-2.5">ISBN</th>
+                              <th className="py-2.5">Title / Author</th>
+                              <th className="py-2.5">Stock</th>
+                              <th className="py-2.5">Shelf Location</th>
+                              <th className="py-2.5 text-right">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/5">
+                            {filteredBooks.map((b) => (
+                              <tr key={b.isbn} className="transition hover:bg-white/5">
+                                <td className="py-3 font-mono text-muted-foreground">{b.isbn}</td>
+                                <td className="py-3">
+                                  <div className="font-medium text-foreground">{b.title}</div>
+                                  <div className="text-[10px] text-muted-foreground">{b.author}</div>
+                                </td>
+                                <td className="py-3 font-semibold text-foreground">{b.quantity}</td>
+                                <td className="py-3 text-muted-foreground">{b.location}</td>
+                                <td className="py-3 text-right">
+                                  <button onClick={() => handleDeleteBook(b.isbn)} className="text-rose-400 hover:text-rose-300">
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
+                        {filteredBooks.map((b) => (
+                          <BookCard
+                            key={b.isbn}
+                            title={b.title}
+                            author={b.author}
+                            isbn={b.isbn}
+                            category={b.category}
+                            coverColor={b.cover}
+                            onBorrow={() => alert(`Reviewing stock for ${b.title}`)}
+                            onDetails={() => alert(`Location: ${b.location}`)}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Ordered Books Section */}
+                <div className="rounded-2xl glass p-5 shadow-sm">
+                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
+                    <ShoppingCart className="h-4 w-4 text-neon" /> Procurement & Ordered Books
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Track new acquisition orders and expected delivery timelines.</p>
+
+                  <div className="mt-4 space-y-3">
+                    {orderedBooks.map((order) => (
+                      <div key={order.id} className="flex items-center justify-between rounded-xl border border-white/5 bg-white/5 p-4">
+                        <div>
+                          <div className="text-sm font-semibold text-foreground">{order.title}</div>
+                          <div className="text-xs text-muted-foreground">by {order.author} · <span className="text-neon">{order.quantity} units</span></div>
+                        </div>
+                        <div className="text-right">
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${order.status === "Shipped" ? "bg-emerald-500/20 text-emerald-300" : "bg-blue-500/20 text-blue-300"}`}>
+                            {order.status}
+                          </span>
+                          <div className="mt-1 text-[10px] text-muted-foreground">ETA: {order.expectedDate}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Librarian Task Board (User Request) */}
+              <div className="space-y-6">
+                <div className="rounded-2xl border border-neon/20 glass p-5 shadow-sm">
+                  <h2 className="flex items-center gap-2 font-display text-base font-semibold text-foreground">
+                    <ClipboardList className="h-4 w-4 text-neon" /> Librarian Task Board
+                  </h2>
+                  <p className="mt-1 text-[11px] text-muted-foreground font-medium">Core operational tasks for books & inventory maintenance.</p>
+                  
+                  <div className="mt-4 space-y-2">
+                    {tasks.map((task) => (
+                      <div 
+                        key={task.id} 
+                        onClick={() => handleToggleTask(task.id)}
+                        className={`group flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${task.completed ? "border-white/5 bg-white/5 opacity-50" : "border-white/10 bg-white/5 hover:border-neon/30"}`}
+                      >
+                        <div className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border ${task.completed ? "border-neon bg-neon text-neon-foreground" : "border-white/20"}`}>
+                          {task.completed && <Check className="h-3 w-3" />}
+                        </div>
+                        <div className="flex-1">
+                          <div className={`text-xs font-medium ${task.completed ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                            {task.task}
+                          </div>
+                          <div className={`mt-1 text-[9px] font-bold uppercase tracking-wider ${task.priority === "High" ? "text-rose-400" : task.priority === "Medium" ? "text-amber-400" : "text-sky-400"}`}>
+                            {task.priority} Priority
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/20 py-2.5 text-xs text-muted-foreground hover:border-neon/50 hover:text-neon transition">
+                    <Plus className="h-3.5 w-3.5" /> Add New Task
+                  </button>
+                </div>
+
+                {/* Add New Book Form (Moved from original) */}
+                <div className="rounded-2xl glass p-5 shadow-sm">
+                  <h2 className="flex items-center gap-2 font-display text-base font-semibold text-foreground">
+                    <Plus className="h-4 w-4 text-neon" /> Index New Title
+                  </h2>
+                  <form onSubmit={handleAddBook} className="mt-4 space-y-3 text-[11px]">
+                    <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Book Title" className="w-full rounded-lg border border-white/5 bg-white/5 px-3 py-2 outline-none focus:border-neon/30" />
+                    <input value={newAuthor} onChange={(e) => setNewAuthor(e.target.value)} placeholder="Author" className="w-full rounded-lg border border-white/5 bg-white/5 px-3 py-2 outline-none focus:border-neon/30" />
+                    <input value={newIsbn} onChange={(e) => setNewIsbn(e.target.value)} placeholder="ISBN" className="w-full rounded-lg border border-white/5 bg-white/5 px-3 py-2 outline-none focus:border-neon/30 font-mono" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input type="number" value={newQuantity} onChange={(e) => setNewQuantity(parseInt(e.target.value))} className="rounded-lg border border-white/5 bg-white/5 px-3 py-2 outline-none focus:border-neon/30" />
+                      <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="rounded-lg border border-white/5 bg-white/5 px-3 py-2 outline-none focus:border-neon/30">
+                        <option>Computer Science</option>
+                        <option>Software Engineering</option>
+                        <option>Mathematics</option>
+                      </select>
+                    </div>
+                    <button type="submit" className="w-full rounded-xl bg-neon-gradient py-2 font-bold text-neon-foreground hover:shadow-glow transition">
+                      Add to Stock
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* VIEW 3: READERS TAB */}
+        {activeTab === "readers" && (
+          <motion.div 
+            key="readers"
+            initial={{ opacity: 0, y: 5 }} 
+            animate={{ opacity: 1, y: 0 }} 
+            exit={{ opacity: 0, y: -5 }}
+            className="space-y-6"
+          >
+             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard label="Active Students" value="4,280" icon={Users} />
+              <StatCard label="Active Faculty" value="215" icon={Shield} />
+              <StatCard label="Total Fines Outstanding" value="$420.00" delta="12 Unpaid" icon={Clock} />
+              <StatCard label="New Registrations" value="12" delta="This week" icon={User} />
+            </div>
+
+            <div className="rounded-2xl glass p-5 shadow-sm">
+              <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
+                <Users className="h-4 w-4 text-neon" /> Desk Management: Reservations & Fines
+              </h2>
+              <div className="mt-6 grid gap-6 lg:grid-cols-2">
+                <div className="space-y-4">
+                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                    <BookMarked className="h-4 w-4 text-neon" /> Pending Reservations
+                  </h3>
+                  {reservations.map(res => (
+                    <div key={res.id} className="rounded-xl border border-white/5 bg-white/5 p-4 flex justify-between items-center">
+                      <div>
+                        <div className="text-sm font-semibold text-foreground">{res.title}</div>
+                        <div className="text-xs text-muted-foreground">{res.user}</div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button onClick={() => handleApproveReservation(res.id)} className="rounded-lg bg-neon-gradient px-3 py-1 text-[11px] font-bold text-neon-foreground">Approve</button>
+                        <button onClick={() => handleDeclineReservation(res.id)} className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-muted-foreground">Decline</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="space-y-4">
+                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-rose-400" /> Outstanding Fines
+                  </h3>
+                  {fines.map(fine => (
+                    <div key={fine.id} className="rounded-xl border border-white/5 bg-white/5 p-4 flex justify-between items-center">
+                      <div>
+                        <div className="text-sm font-semibold text-foreground">{fine.user}</div>
+                        <div className="text-xs text-muted-foreground">{fine.title} · <span className="text-rose-400">{fine.daysOverdue} days</span></div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm font-bold text-neon">${fine.fineAmount.toFixed(2)}</div>
+                        <button onClick={() => handleCollectFine(fine.id)} className="text-[10px] text-muted-foreground hover:text-neon underline">Collect Payment</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* VIEW 4: ANALYTICS TAB */}
+        {activeTab === "analytics" && (
+          <motion.div 
+            key="analytics"
+            initial={{ opacity: 0, y: 5 }} 
+            animate={{ opacity: 1, y: 0 }} 
+            exit={{ opacity: 0, y: -5 }}
+            className="space-y-6"
+          >
+            <div className="rounded-2xl glass p-5 shadow-sm">
+              <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
+                <BarChart3 className="h-4 w-4 text-neon" /> Checkout Performance & Turnover
+              </h2>
+              <div className="mt-8 flex h-48 items-end justify-between gap-2 border-b border-l border-white/10 pb-2 pl-2">
+                {[
+                  { label: "Mon", val: "h-24", amount: 480 },
+                  { label: "Tue", val: "h-28", amount: 560 },
+                  { label: "Wed", val: "h-36", amount: 720 },
+                  { label: "Thu", val: "h-32", amount: 640 },
+                  { label: "Fri", val: "h-40", amount: 800 },
+                  { label: "Sat", val: "h-14", amount: 280 },
+                  { label: "Sun", val: "h-10", amount: 200 },
+                ].map((bar, i) => (
+                  <div key={i} className="flex-1 flex flex-col items-center">
+                    <div className={`w-full rounded-t-lg bg-neon-gradient opacity-80 ${bar.val}`} />
+                    <span className="mt-2 text-[10px] text-muted-foreground">{bar.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl glass p-5 shadow-sm">
+              <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
+                <Sparkles className="h-4 w-4 text-neon" /> Lumi AI System Insights
+              </h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div className="rounded-xl bg-white/5 p-4 border border-white/5">
+                  <div className="font-semibold text-neon">Usage Spike Predicted</div>
+                  <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+                    Based on upcoming CS exams, we predict a <span className="font-bold text-foreground">45% increase</span> in Algorithms & Data Structures checkout requests next week. Prepare Aisle A.
+                  </p>
+                </div>
+                <div className="rounded-xl bg-white/5 p-4 border border-white/5">
+                  <div className="font-semibold text-amber-400">Inventory Alert</div>
+                  <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+                    "Clean Code" has a waiting list of 12 readers. AI suggests procuring <span className="font-bold text-foreground">4 additional physical copies</span> to meet semester demand.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* VIEW 5: SETTINGS TAB */}
+        {activeTab === "settings" && (
+          <motion.div 
+            key="settings"
+            initial={{ opacity: 0, y: 5 }} 
+            animate={{ opacity: 1, y: 0 }} 
+            exit={{ opacity: 0, y: -5 }}
+            className="space-y-6"
+          >
+            <div className="rounded-2xl glass p-5 shadow-sm max-w-2xl">
+              <h2 className="font-display text-lg font-semibold text-foreground flex items-center gap-2">
+                <User className="h-5 w-5 text-neon" /> Librarian Administrator Profile
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">Manage your administrative credentials and institutional access keys.</p>
+
+              {saveSuccess && (
+                <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+                  <Check className="h-4 w-4" /> Profile credentials updated successfully!
+                </motion.div>
+              )}
+
+              <form onSubmit={handleProfileSave} className="mt-6 space-y-4 text-xs">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block font-semibold text-muted-foreground mb-1.5">Full Name</label>
+                    <div className="flex items-center gap-2 rounded-xl bg-white/5 border border-white/5 px-3 py-2 focus-within:border-neon/30 transition">
+                      <User className="h-4 w-4 text-muted-foreground" />
+                      <input type="text" value={profileName} onChange={(e) => setProfileName(e.target.value)} className="w-full bg-transparent text-sm outline-none text-foreground" />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-muted-foreground mb-1.5">Librarian ID</label>
+                    <div className="flex items-center gap-2 rounded-xl bg-white/5 border border-white/5 px-3 py-2 focus-within:border-neon/30 transition">
+                      <Shield className="h-4 w-4 text-muted-foreground" />
+                      <input type="text" value={profileId} onChange={(e) => setProfileId(e.target.value)} className="w-full bg-transparent text-sm outline-none text-foreground font-mono" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block font-semibold text-muted-foreground mb-1.5">Department</label>
+                    <div className="flex items-center gap-2 rounded-xl bg-white/5 border border-white/5 px-3 py-2 focus-within:border-neon/30 transition">
+                      <Database className="h-4 w-4 text-muted-foreground" />
+                      <input type="text" value={profileDept} onChange={(e) => setProfileDept(e.target.value)} className="w-full bg-transparent text-sm outline-none text-foreground" />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-muted-foreground mb-1.5">Email</label>
+                    <div className="flex items-center gap-2 rounded-xl bg-white/5 border border-white/5 px-3 py-2 focus-within:border-neon/30 transition">
+                      <Mail className="h-4 w-4 text-muted-foreground" />
+                      <input type="email" value={profileEmail} onChange={(e) => setProfileEmail(e.target.value)} className="w-full bg-transparent text-sm outline-none text-foreground" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button type="submit" className="rounded-xl bg-neon-gradient px-5 py-2.5 text-xs font-bold text-neon-foreground transition hover:shadow-glow">
+                    Save Administrator Updates
+                  </button>
+                </div>
+              </form>
+            </div>
+          </motion.div>
+        )}
+
+      </AnimatePresence>
     </DashboardShell>
   )
 }
