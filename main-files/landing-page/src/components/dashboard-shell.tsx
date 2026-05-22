@@ -64,7 +64,7 @@ export function DashboardShell({
 
   const nav = [
     { icon: LayoutDashboard, label: "Overview" },
-    { icon: Library, label: "Catalog" },
+    { icon: Library, label: role === "Librarian" ? "Books" : "Catalog" },
     { icon: Users, label: "Readers" },
     { icon: BarChart3, label: "Analytics" },
     { icon: Settings, label: "Settings" },

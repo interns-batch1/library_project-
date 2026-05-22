@@ -236,7 +236,7 @@ export default function LibrarianDashboard() {
     accent: "Operations control"
   }
 
-  if (activeTab === "catalog") {
+  if (activeTab === "books") {
     headerInfo = {
       title: "Books & Inventory Management",
       subtitle: "Full audit of physical stock, active loans, and new acquisitions.",
@@ -373,9 +373,9 @@ export default function LibrarianDashboard() {
         )}
 
         {/* VIEW 2: BOOKS TAB (Requested: Metrics & Librarian Tasks) */}
-        {activeTab === "catalog" && (
+        {activeTab === "books" && (
           <motion.div 
-            key="catalog"
+            key="books"
             initial={{ opacity: 0, y: 5 }} 
             animate={{ opacity: 1, y: 0 }} 
             exit={{ opacity: 0, y: -5 }}
