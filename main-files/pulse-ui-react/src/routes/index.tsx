@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router-dom"
+import { createBrowserRouter, Navigate } from "react-router-dom"
 
 import AppLayout from "@/layouts/AppLayout"
 import AuthLayout from "@/layouts/AuthLayout"
@@ -19,7 +19,6 @@ import CoverPasswordResetSuccessPage from "@/auth/cover/CoverPasswordResetSucces
 import Error404 from "@/pages/error/Error404"
 import Error500 from "@/pages/error/Error500"
 import ComingSoon from "@/pages/error/ComingSoon"
-import LibraryLandingPage from "@/pages/library/LibraryLandingPage"
 import LibrarianWorkspacePage from "@/pages/library/LibrarianWorkspacePage"
 import RoleDashboardPage from "@/pages/library/RoleDashboardPage"
 import StaffWorkspacePage from "@/pages/library/StaffWorkspacePage"
@@ -31,12 +30,7 @@ export const router = createBrowserRouter(
   [
     {
       path: "/",
-      element: <LibraryLandingPage />,
-      errorElement: <ErrorPage />,
-    },
-    {
-      path: "/landing-page",
-      element: <LibraryLandingPage />,
+      element: <Navigate to="/auth/basic/login" replace />,
       errorElement: <ErrorPage />,
     },
     {
@@ -80,8 +74,6 @@ export const router = createBrowserRouter(
           path: "dashboard/technician/*",
           element: <ProtectedRoute allowedRoles={["technician"]}><RoleDashboardPage /></ProtectedRoute>,
         },
-        { path: "landing-page", element: <LibraryLandingPage /> },
-        { path: "dashboard/landing-page", element: <LibraryLandingPage /> },
         { path: "*", element: <NotFound /> },
       ],
     },
